@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Magrathea Move Planner</title>
+<style>
+:root{--bg:#0f172a;--card:#1e293b;--text:#f1f5f9;--muted:#94a3b8;--accent:#fbbf24;--ok:#22c55e;--danger:#ef4444}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Arial,sans-serif;background:var(--bg);color:var(--text);padding:16px}
+main{max-width:640px;margin:0 auto}
+h1{text-align:center;color:var(--accent);font-size:1.6rem;margin:8px 0 4px}
+.sub{text-align:center;color:var(--muted);margin:0 0 16px;font-size:.9rem}
+.card{background:var(--card);border-radius:12px;padding:16px;margin-bottom:16px}
+#countdown{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}
+.box{background:var(--bg);border-radius:8px;padding:10px 12px;min-width:70px;text-align:center}
+.box b{display:block;font-size:1.8rem;color:var(--accent)}
+.box span{font-size:.75rem;color:var(--muted)}
+.bar{background:var(--bg);border-radius:999px;height:20px;overflow:hidden;margin-top:8px}
+#fill{height:100%;width:0;background:var(--ok);transition:width .3s}
+#pct{font-weight:bold}
+form,.row{display:flex;gap:8px}
+input[type=text]{flex:1;min-width:0;padding:10px;border-radius:8px;border:1px solid var(--muted);background:var(--bg);color:var(--text);font-size:1rem}
+button{padding:10px 14px;border:0;border-radius:8px;background:var(--accent);color:#000;font-weight:bold;cursor:pointer;font-size:1rem}
+ul{list-style:none;padding:0;margin:12px 0 0}
+li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--bg)}
+li span{flex:1;word-break:break-word}
+li.done span{text-decoration:line-through;color:var(--muted)}
+li input{width:20px;height:20px}
+li button{background:var(--danger);color:#fff;padding:6px 10px}
+.empty{color:var(--muted);text-align:center;margin-top:12px}
+@media(max-width:480px){body{padding:10px}.box{min-width:60px;padding:8px}.box b{font-size:1.4rem}}
+</style>
+</head>
+<body>
+<main>
+<h1>🚀 Magrathea Move Planner</h1>
+<p class="sub">Moving day: Friday 15 January 2027, 8:00 am</p>
+
+<section class="card">
+  <div id="countdown">
+    <div class="box"><b id="d">0</b><span>days</span></div>
+    <div class="box"><b id="h">0</b><span>hours</span></div>
+    <div class="box"><b id="m">0</b><span>minutes</span></div>
+    <div class="box"><b id="s">0</b><span>seconds</span></div>
+  </div>
+  <p id="msg" class="sub" style="margin-top:10px"></p>
+</section>
+
+<section class="card">
+  <div>Progress: <span id="pct">0%</span></div>
+  <div class="bar"><div id="fill"></div></div>
+</section>
+
+<section class="card">
+  <form id="form">
+    <input type="text" id="task" placeholder="New task (e.g. book movers)" maxlength="120" autocomplete="off">
+    <button type="submit">Add</button>
+  </form>
+  <ul id="list"></ul>
+  <p id="empty" class="empty">No tasks yet.</p>
+</section>
+</main>
+
+<script>
+// Today = 11 December 2026; +5 weeks (35 days) = 15 January 2027, 8:00 am
+var TARGET = new Date(2027, 0, 15, 8, 0, 0).getTime();
+var KEY = "magrathea_tasks";
+var tasks = [];
+
+function load(){
+  try{ var r = localStorage.getItem(KEY); tasks = r ? JSON.parse(r) : []; }
+  catch(e){ tasks = []; }
+  if(!Array.isArray(tasks)) tasks = [];
+}
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(tasks)); }catch(e){}
+}
+
+function render(){
+  var ul = document.getElementById("list");
+  ul.innerHTML = "";
+  tasks.forEach(function(t, i){
+    var li = document.createElement("li");
+    if(t.done) li.className = "done";
+    var cb = document.createElement("input");
+    cb.type = "checkbox"; cb.checked = t.done;
+    cb.onchange = function(){ tasks[i].done = cb.checked; save(); render(); };
+    var sp = document.createElement("span");
+    sp.textContent = t.text;
+    var del = document.createElement("button");
+    del.textContent = "✕"; del.title = "Delete";
+    del.onclick = function(){ tasks.splice(i, 1); save(); render(); };
+    li.appendChild(cb); li.appendChild(sp); li.appendChild(del);
+    ul.appendChild(li);
+  });
+  var done = tasks.filter(function(t){ return t.done; }).length;
+  var p = tasks.length ? Math.round(done * 100 / tasks.length) : 0;
+  document.getElementById("pct").textContent = p + "% (" + done + "/" + tasks.length + ")";
+  document.getElementById("fill").style.width = p + "%";
+  document.getElementById("empty").style.display = tasks.length ? "none" : "block";
+}
+
+document.getElementById("form").onsubmit = function(e){
+  e.preventDefault();
+  var inp = document.getElementById("task");
+  var v = inp.value.trim();
+  if(!v) return;
+  tasks.push({text: v, done: false});
+  inp.value = "";
+  save(); render();
+};
+
+function tick(){
+  var diff = TARGET - Date.now();
+  if(diff <= 0){
+    document.getElementById("msg").textContent = "It's moving day! 🎉";
+    ["d","h","m","s"].forEach(function(id){ document.getElementById(id).textContent = "0"; });
+    return;
+  }
+  var s = Math.floor(diff / 1000);
+  document.getElementById("d").textContent = Math.floor(s / 86400);
+  document.getElementById("h").textContent = Math.floor(s % 86400 / 3600);
+  document.getElementById("m").textContent = Math.floor(s % 3600 / 60);
+  document.getElementById("s").textContent = s % 60;
+}
+
+load(); render(); tick(); setInterval(tick, 1000);
+</script>
+</body>
+</html>
